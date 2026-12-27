@@ -1,9 +1,21 @@
 /* ==========================================================================
-   Nursing Informatics — Clean 4-Tab Memorization App (v2)
-   Simple, Calm, Guided: Learn -> Flashcards -> Challenges -> Bank
+   Nursing Informatics — Flagship 4-Tab Memorization App (v3)
+   Simple Flow · Luxury Visual Polish · 3D Flashcards · Auto-Retry Mastery
    ========================================================================== */
 
 const STORAGE_KEY = "ni_mastery_bank_v1";
+
+// Curated harmonious palette per lecture (subtle tint medallions)
+const LEC_COLORS = [
+  "#2563eb", // L1 Cobalt
+  "#0d9488", // L2 Teal
+  "#0284c7", // L3 Sky
+  "#d97706", // L4 Amber
+  "#0891b2", // L5 Cyan
+  "#059669", // L6 Emerald
+  "#4f46e5", // L7 Indigo
+  "#0f766e"  // L8 Deep Teal
+];
 
 // ---------- Helpers ----------
 function esc(s) {
@@ -26,9 +38,7 @@ function shuffle(arr) {
 
 function formatTime(sec) {
   const s = Math.max(0, Math.floor(sec));
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
 function highlightKw(text, trigger, on) {
@@ -41,9 +51,57 @@ function highlightKw(text, trigger, on) {
 function getLecture(id) { return LECTURES.find(l => l.id === id); }
 function getLecQs(id) { return QUESTIONS.filter(q => q.lecture === id); }
 
-// ---------- Gentle Audio ----------
+// ---------- Lightweight Confetti Burst ----------
+function fireConfetti() {
+  const canvas = document.getElementById("confetti-canvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  const colors = ["#2563eb", "#10b981", "#38bdf8", "#f59e0b", "#34d399"];
+  const parts = Array.from({ length: 58 }, () => ({
+    x: canvas.width * (0.25 + Math.random() * 0.5),
+    y: canvas.height * 0.3,
+    vx: (Math.random() - 0.5) * 10,
+    vy: -Math.random() * 11 - 3,
+    size: 5 + Math.random() * 5,
+    rot: Math.random() * Math.PI * 2,
+    vr: (Math.random() - 0.5) * 0.25,
+    color: colors[Math.floor(Math.random() * colors.length)],
+    life: 1
+  }));
+  let frame = 0;
+  function tick() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    let alive = false;
+    for (const p of parts) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.32;
+      p.rot += p.vr;
+      p.life -= 0.016;
+      if (p.life > 0) {
+        alive = true;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+        ctx.restore();
+      }
+    }
+    frame++;
+    if (alive && frame < 110) requestAnimationFrame(tick);
+    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+  requestAnimationFrame(tick);
+}
+
+// ---------- Subtle Audio ----------
 let audioCtx = null;
-function beep(freq, dur = 0.08, type = "sine", vol = 0.05, delay = 0) {
+function beep(freq, dur = 0.08, type = "sine", vol = 0.045, delay = 0) {
   if (!save.sound) return;
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -63,31 +121,32 @@ function beep(freq, dur = 0.08, type = "sine", vol = 0.05, delay = 0) {
     o.stop(t + dur);
   } catch {}
 }
-function sfxOk() { beep(587, 0.07, "triangle", 0.055, 0); beep(880, 0.11, "triangle", 0.055, 0.06); }
-function sfxBad() { beep(220, 0.12, "sawtooth", 0.04, 0); beep(180, 0.13, "sawtooth", 0.035, 0.08); }
-function sfxTap() { beep(500, 0.03, "sine", 0.025, 0); }
-function sfxWin() { beep(523, 0.08, "triangle", 0.055, 0); beep(659, 0.08, "triangle", 0.055, 0.08); beep(784, 0.14, "triangle", 0.06, 0.16); }
+function sfxOk() { beep(587, 0.07, "triangle", 0.05, 0); beep(880, 0.11, "triangle", 0.05, 0.06); }
+function sfxBad() { beep(220, 0.11, "sawtooth", 0.035, 0); beep(175, 0.12, "sawtooth", 0.03, 0.08); }
+function sfxTap() { beep(520, 0.028, "sine", 0.022, 0); }
+function sfxWin() { beep(523, 0.08, "triangle", 0.05, 0); beep(659, 0.08, "triangle", 0.05, 0.08); beep(784, 0.14, "triangle", 0.055, 0.16); }
 
-// ---------- Minimal Icons ----------
+// ---------- Crisp Minimal Stroke Icons ----------
 const I = {
-  learn: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`,
-  cards: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="14" height="16" rx="2"/><path d="M7 5V3a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-2"/></svg>`,
-  play: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
-  bank: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`,
+  learn: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`,
+  cards: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="14" height="16" rx="2"/><path d="M7 5V3a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-2"/></svg>`,
+  play: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+  bank: `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>`,
   check: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
-  x: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
-  back: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`,
+  x: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+  back: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`,
   next: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>`,
   sun: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`,
   moon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
   volOn: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>`,
   volOff: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`,
-  exam: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/><line x1="9" y1="11" x2="15" y2="11"/></svg>`,
-  shield: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>`,
-  link: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`,
-  eye: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
-  eyeOff: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`,
-  refresh: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`
+  exam: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/><line x1="9" y1="11" x2="15" y2="11"/></svg>`,
+  shield: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>`,
+  link: `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>`,
+  eye: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  eyeOff: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`,
+  refresh: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`,
+  flip: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>`
 };
 
 // ---------- Persistent State ----------
@@ -96,7 +155,9 @@ function defaultSave() {
     mastered: {},
     wrongIds: [],
     sound: true,
-    theme: ""
+    theme: "",
+    bestExam: 0,
+    bestBlitz: 0
   };
 }
 
@@ -151,22 +212,15 @@ function recordMastery(qid, ok) {
   persist();
 }
 
-// ---------- Navigation & Session State ----------
+// ---------- App State ----------
 let tab = "learn"; // learn | cards | play | bank
 let screen = "tab"; // tab | lec-summary | session | result | match
 let activeLecId = 1;
 let timerId = null;
 
-// Focused Quiz / Drill / Exam Session
 let sess = null;
-
-// Flashcards State
 let fc = { filter: "todo", queue: [], done: 0, total: 0, flipped: false };
-
-// Match Game State
 let match = { filter: "all", pool: [], round: 0, left: [], right: [], selL: null, selR: null, matched: {}, badPair: null, mistakes: 0, totalDone: 0 };
-
-// Bank State
 let bank = { sub: "list", search: "", hideAns: false, revealed: {} };
 
 function stopTimer() {
@@ -196,7 +250,7 @@ function makeItem(q, shuffleOpts) {
   return { q, correctKey, opts, isRetry: false };
 }
 
-// ---------- Launch Lecture (Step 1: Short Summary -> Step 2: Auto-Retry Drill) ----------
+// ---------- Lecture & Session Logic ----------
 function openLecture(lid) {
   stopTimer();
   activeLecId = lid;
@@ -219,10 +273,11 @@ function startSession({ title, questions, lecId = null, autoRetry = true, shuffl
     blitzLeft: blitzSec,
     items: ordered.map(q => makeItem(q, shuffleOpts)),
     idx: 0,
-    answers: {}, // idx -> { chosen, correct, timedOut }
+    answers: {},
     firstTryRight: 0,
     initialTotal: ordered.length,
-    wrongQs: [], // unique wrong question objects
+    wrongQs: [],
+    streak: 0,
     startedAt: Date.now(),
     finishedAt: null
   };
@@ -262,11 +317,12 @@ function chooseAnswer(chosen, timedOut = false) {
   recordMastery(item.q.id, ok);
 
   if (ok) {
+    sess.streak += 1;
     if (!item.isRetry) sess.firstTryRight += 1;
     sfxOk();
   } else {
+    sess.streak = 0;
     if (!sess.wrongQs.some(w => w.id === item.q.id)) sess.wrongQs.push(item.q);
-    // Duolingo-style auto-retry: append missed question to the end of this session!
     if (sess.autoRetry) {
       const retryItem = makeItem(item.q, true);
       retryItem.isRetry = true;
@@ -310,8 +366,21 @@ function finishSession() {
       if (ok) sess.firstTryRight += 1;
       else sess.wrongQs.push(it.q);
     });
+    const pct = Math.round((sess.firstTryRight / sess.initialTotal) * 100);
+    if (pct > (save.bestExam || 0)) { save.bestExam = pct; persist(); }
+  } else if (sess.blitzSec > 0) {
+    if (sess.firstTryRight > (save.bestBlitz || 0)) { save.bestBlitz = sess.firstTryRight; persist(); }
   }
-  if (sess.firstTryRight / sess.initialTotal >= 0.75) sfxWin();
+
+  const ratio = sess.firstTryRight / sess.initialTotal;
+  if (sess.autoRetry && !sess.isExam) {
+    sfxWin();
+    setTimeout(fireConfetti, 120);
+  } else if (ratio >= 0.8) {
+    sfxWin();
+    setTimeout(fireConfetti, 120);
+  }
+
   screen = "result";
   render();
   window.scrollTo(0, 0);
@@ -334,6 +403,12 @@ function initCards(filter) {
   fc.flipped = false;
 }
 
+function flipCard() {
+  fc.flipped = !fc.flipped;
+  sfxTap();
+  render();
+}
+
 function rateCard(knewIt) {
   if (fc.queue.length === 0) return;
   const qid = fc.queue.shift();
@@ -347,7 +422,10 @@ function rateCard(knewIt) {
     sfxBad();
   }
   fc.flipped = false;
-  if (fc.queue.length === 0) sfxWin();
+  if (fc.queue.length === 0) {
+    sfxWin();
+    setTimeout(fireConfetti, 120);
+  }
   render();
 }
 
@@ -399,6 +477,7 @@ function tapMatch(side, id) {
             render();
           } else {
             sfxWin();
+            fireConfetti();
             render();
           }
         }, 380);
@@ -429,7 +508,7 @@ document.addEventListener("keydown", e => {
     }
     if (e.key === "Enter" && (ans || sess.isExam)) { e.preventDefault(); nextStep(); }
   } else if (screen === "tab" && tab === "cards" && fc.queue.length > 0) {
-    if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (!fc.flipped) { fc.flipped = true; sfxTap(); render(); } }
+    if (e.key === " " || e.key === "Enter") { e.preventDefault(); flipCard(); }
     else if (fc.flipped && e.key === "1") rateCard(false);
     else if (fc.flipped && e.key === "2") rateCard(true);
   }
@@ -443,15 +522,15 @@ function renderHeader() {
   return `
     <header class="header">
       <div class="brand">
-        <div class="brand-dot">${I.check}</div>
+        <div class="brand-emblem">${I.check}</div>
         <div>
           <div class="brand-name">المعلوماتية التمريضية</div>
-          <div class="brand-sub">حفظ الـ 100 سؤال خطوة بخطوة</div>
+          <div class="brand-sub">بنك الـ 100 سؤال الكامل</div>
         </div>
       </div>
       <div class="header-tools">
-        <button class="icon-btn" onclick="toggleSound()" title="الصوت">${save.sound ? I.volOn : I.volOff}</button>
-        <button class="icon-btn" onclick="toggleTheme()" title="الوضع الليلي">${isDark() ? I.sun : I.moon}</button>
+        <button class="icon-btn" onclick="toggleSound()" title="الصوت" aria-label="الصوت">${save.sound ? I.volOn : I.volOff}</button>
+        <button class="icon-btn" onclick="toggleTheme()" title="الوضع الليلي" aria-label="الوضع الليلي">${isDark() ? I.sun : I.moon}</button>
       </div>
     </header>
   `;
@@ -465,21 +544,26 @@ function renderNav() {
     { id: "bank", label: "البنك", icon: I.bank }
   ];
   return `
-    <nav class="desktop-tabs">
+    <nav class="desktop-tabs" aria-label="التنقل الرئيسي">
       ${items.map(t => `<button class="dtab ${tab === t.id ? "active" : ""}" onclick="switchTab('${t.id}')">${t.icon}<span>${t.label}</span></button>`).join("")}
     </nav>
-    <nav class="mobile-nav">
-      ${items.map(t => `<button class="mtab ${tab === t.id ? "active" : ""}" onclick="switchTab('${t.id}')">${t.icon}<span>${t.label}</span></button>`).join("")}
-    </nav>
+    <div class="mobile-nav-wrap">
+      <nav class="mobile-nav" aria-label="التنقل السفلي">
+        ${items.map(t => `<button class="mtab ${tab === t.id ? "active" : ""}" onclick="switchTab('${t.id}')">${t.icon}<span>${t.label}</span></button>`).join("")}
+      </nav>
+    </div>
   `;
 }
 
 function renderLearnTab() {
   const mastered = Object.keys(save.mastered).length;
+  const remaining = 100 - mastered;
   const wrongCount = save.wrongIds.length;
   const nextLec = LECTURES.find(l => getLecQs(l.id).some(q => !save.mastered[q.id])) || LECTURES[0];
+  const lecsDone = LECTURES.filter(l => getLecQs(l.id).every(q => save.mastered[q.id])).length;
+
   const ctaText = mastered === 100
-    ? "حفظت الـ 100 سؤال! ادخل الامتحان الشامل"
+    ? "حفظت الـ 100 سؤال — ادخل الشامل الآن"
     : mastered === 0
       ? `ابدأ الحفظ — المحاضرة 1`
       : `كمّل الحفظ — المحاضرة ${nextLec.id}`;
@@ -487,47 +571,81 @@ function renderLearnTab() {
     ? `startSession({title:'الامتحان الشامل (100 سؤال)', questions:QUESTIONS, autoRetry:false, shuffleQs:true, shuffleOpts:true, isExam:true})`
     : `openLecture(${nextLec.id})`;
 
+  const r = 42;
+  const circ = 2 * Math.PI * r;
+
   return `
-    <section class="card progress-hero">
-      <div class="hero-top">
-        <h1 class="hero-title">${mastered === 100 ? "ممتاز! مقفّل البنك بالكامل" : "تقدمك في حفظ البنك"}</h1>
-        <span class="hero-ratio num">${mastered} / 100</span>
+    <section class="hero-card">
+      <div class="hero-flex">
+        <div class="hero-copy">
+          <div class="hero-kicker">100 سؤال بالنص • 8 محاضرات</div>
+          <h1 class="hero-title">${mastered === 100 ? "أتممت حفظ البنك بالكامل" : "تقدمك في حفظ البنك"}</h1>
+          <div class="hero-meta-row">
+            <span class="hero-chip">محفوظ <strong class="num">${mastered}</strong></span>
+            <span class="hero-chip">باقي <strong class="num">${remaining}</strong></span>
+            <span class="hero-chip">المحاضرات <strong class="num">${lecsDone}/8</strong></span>
+          </div>
+        </div>
+
+        <div class="hero-ring">
+          <svg viewBox="0 0 100 100">
+            <defs>
+              <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#38bdf8" />
+                <stop offset="100%" stop-color="#34d399" />
+              </linearGradient>
+            </defs>
+            <circle cx="50" cy="50" r="${r}" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="8" />
+            <circle cx="50" cy="50" r="${r}" fill="none" stroke="url(#ringGrad)" stroke-width="8" stroke-linecap="round"
+              stroke-dasharray="${circ}" stroke-dashoffset="${circ * (1 - mastered / 100)}"
+              style="transition: stroke-dashoffset 0.55s cubic-bezier(0.22,1,0.36,1);" />
+          </svg>
+          <div class="hero-ring-in">
+            <span class="hero-ring-pct num">${mastered}%</span>
+            <span class="hero-ring-sub num">${mastered}/100</span>
+          </div>
+        </div>
       </div>
-      <div class="bar-track">
-        <div class="bar-fill" style="width:${mastered}%; background:${mastered === 100 ? "var(--success)" : "var(--primary)"};"></div>
-      </div>
-      <button class="btn btn-primary btn-full" onclick="${ctaClick}">
+
+      <button class="btn btn-hero btn-full" onclick="${ctaClick}">
         <span>${ctaText}</span>
         ${I.next}
       </button>
+
       ${wrongCount > 0 ? `
-        <button class="mistake-banner" onclick="startSession({title:'تثبيت أخطائي (${wrongCount} سؤال)', questions:QUESTIONS.filter(q=>save.wrongIds.includes(q.id)), autoRetry:true, shuffleQs:true, shuffleOpts:true})">
+        <button class="mistake-cta" onclick="startSession({title:'تثبيت أخطائي (${wrongCount} سؤال)', questions:QUESTIONS.filter(q=>save.wrongIds.includes(q.id)), autoRetry:true, shuffleQs:true, shuffleOpts:true})">
           <span>راجع أخطاءك (${wrongCount} سؤال محتاج تثبيت)</span>
           ${I.next}
         </button>
       ` : ""}
     </section>
 
-    <div class="section-label">المحاضرات الثمانية — اضغط على أي محاضرة وابدأ</div>
+    <div class="section-head">
+      <h2>المحاضرات الثمانية</h2>
+      <span>ضغطة واحدة تبدأ المحاضرة</span>
+    </div>
 
     <div class="lec-list">
-      ${LECTURES.map(lec => {
+      ${LECTURES.map((lec, idx) => {
         const qs = getLecQs(lec.id);
         const done = qs.filter(q => save.mastered[q.id]).length;
         const pct = Math.round((done / qs.length) * 100);
         const isDone = done === qs.length;
+        const col = LEC_COLORS[idx % LEC_COLORS.length];
         return `
           <button class="lec-row" onclick="openLecture(${lec.id})">
-            <div class="lec-badge ${isDone ? "done" : ""}">${isDone ? I.check : lec.id}</div>
+            <div class="lec-medallion ${isDone ? "done" : ""}" style="background:color-mix(in srgb, ${col} 13%, transparent); color:${col}; border-color:color-mix(in srgb, ${col} 22%, transparent);">
+              ${isDone ? I.check : lec.id}
+            </div>
             <div class="lec-info">
               <div class="lec-ar">${esc(lec.ar)}</div>
               <div class="lec-en">${esc(lec.en)}</div>
-              <div class="lec-mini-bar">
-                <div class="lec-mini-fill" style="width:${pct}%; background:${isDone ? "var(--success)" : "var(--primary)"};"></div>
+              <div class="lec-track">
+                <div class="lec-fill" style="width:${pct}%; background:${isDone ? "var(--emerald)" : col};"></div>
               </div>
             </div>
             <div class="lec-right">
-              <span class="lec-stat num">${done}/${qs.length}</span>
+              <span class="lec-count num ${isDone ? "done" : ""}">${done}/${qs.length}</span>
             </div>
           </button>
         `;
@@ -539,22 +657,23 @@ function renderLearnTab() {
 function renderLectureSummary() {
   const lec = getLecture(activeLecId);
   const qs = getLecQs(lec.id);
+  const col = LEC_COLORS[(lec.id - 1) % LEC_COLORS.length];
   return `
     <div class="session-top">
       <button class="icon-btn" onclick="screen='tab'; render();" title="رجوع">${I.back}</button>
-      <div style="flex:1">
-        <div style="font-size:0.78rem; color:var(--primary); font-weight:800;">المحاضرة ${lec.id} من 8</div>
-        <h1 style="font-size:1.12rem; font-weight:800;">${esc(lec.ar)}</h1>
+      <div style="flex:1; min-width:0;">
+        <div style="font-size:0.76rem; color:${col}; font-weight:700;">المحاضرة ${lec.id} من 8</div>
+        <h1 style="font-size:1.15rem; font-weight:700; line-height:1.3;">${esc(lec.ar)}</h1>
       </div>
     </div>
 
-    <div class="card summary-card">
+    <div class="card summary-hero">
       <button class="btn btn-primary btn-full" onclick="startSession({title:'المحاضرة ${lec.id}: ${esc(lec.ar)}', questions:getLecQs(${lec.id}), lecId:${lec.id}, autoRetry:true, shuffleQs:false, shuffleOpts:true})">
         <span>ابدأ حل أسئلة المحاضرة (${qs.length} سؤال)</span>
         ${I.next}
       </button>
 
-      <div style="font-size:0.82rem; font-weight:800; color:var(--muted); margin-top:18px;">
+      <div style="font-size:0.82rem; font-weight:700; color:var(--muted); margin-top:20px;">
         خلاصة المحاضرة في ثواني قبل ما تحل:
       </div>
 
@@ -589,7 +708,7 @@ function renderSession() {
       <button class="icon-btn" onclick="stopTimer(); screen='tab'; render();" title="خروج">${I.x}</button>
       <div class="session-bar-wrap">
         <div class="session-meta">
-          <span>${esc(sess.title)}</span>
+          <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(sess.title)}</span>
           <span class="num">${sess.idx + 1} / ${total}</span>
         </div>
         <div class="session-bar">
@@ -606,6 +725,7 @@ function renderSession() {
           <span class="pill">${q.type === "mcq" ? "اختياري" : "صح وغلط"}</span>
           ${it.isRetry ? `<span class="pill pill-amber">إعادة للتثبيت</span>` : ""}
         </div>
+        ${!sess.isExam && sess.streak >= 3 ? `<span class="pill pill-amber num">🔥 ${sess.streak}</span>` : ""}
         ${sess.isExam ? `<span class="pill num">${answered}/${total}</span>` : ""}
       </div>
 
@@ -615,17 +735,21 @@ function renderSession() {
         <div class="opts">
           ${it.opts.map(o => {
             let cls = "";
+            let mark = "";
             if (sess.isExam) {
               if (ans && ans.chosen === o.key) cls = "selected";
             } else if (ans) {
-              if (o.key === it.correctKey) cls = "correct";
-              else if (o.key === ans.chosen) cls = "wrong";
+              if (o.key === it.correctKey) { cls = "correct"; mark = `<span style="color:var(--emerald)">${I.check}</span>`; }
+              else if (o.key === ans.chosen) { cls = "wrong"; mark = `<span style="color:var(--rose)">${I.x}</span>`; }
               else cls = "dim";
             }
             return `
               <button class="opt ${cls}" ${!sess.isExam && ans ? "disabled" : ""} onclick="chooseAnswer('${o.key}')">
-                <span class="opt-letter">${o.key}</span>
-                <span>${esc(o.text)}</span>
+                <span class="opt-left">
+                  <span class="opt-letter">${o.key}</span>
+                  <span>${esc(o.text)}</span>
+                </span>
+                ${mark}
               </button>
             `;
           }).join("")}
@@ -653,12 +777,14 @@ function renderSession() {
 
       ${!sess.isExam && ans ? `
         <div class="answer-note ${ans.correct ? "ok" : "bad"}">
-          <div class="answer-note-head" style="color:${ans.correct ? "var(--success)" : "var(--error)"};">
-            <span>${ans.timedOut ? "الوقت خلص!" : ans.correct ? "صح! ✓" : "غلط — هيرجعلك تاني عشان تثبّته"}</span>
+          <div class="answer-note-head" style="color:${ans.correct ? "var(--emerald)" : "var(--rose)"};">
+            ${ans.correct ? I.check : I.x}
+            <span>${ans.timedOut ? "الوقت خلص!" : ans.correct ? "إجابة صح — اتثبّتت!" : "غلط — هيرجعلك في آخر الجولة عشان تثبّته"}</span>
           </div>
           ${q.wrongPart ? `
             <div class="answer-fix">
               <span class="del">✘ ${esc(q.wrongPart)}</span>
+              <span>→</span>
               <span class="ins">✔ ${esc(q.rightPart)}</span>
             </div>
           ` : ""}
@@ -676,7 +802,7 @@ function renderSession() {
           }
         ` : ans ? `
           <button class="btn btn-primary btn-full" onclick="nextStep()">
-            <span>${isLast ? "عرض النتيجة" : "التالي"}</span>
+            <span>${isLast ? "عرض النتيجة" : "السؤال التالي"}</span>
             ${I.next}
           </button>
         ` : ""}
@@ -689,15 +815,29 @@ function renderResult() {
   const pct = Math.round((sess.firstTryRight / sess.initialTotal) * 100);
   const sec = Math.max(1, Math.round(((sess.finishedAt || Date.now()) - sess.startedAt) / 1000));
   const nextLec = sess.lecId && sess.lecId < 8 ? getLecture(sess.lecId + 1) : null;
+  const r = 46;
+  const circ = 2 * Math.PI * r;
+  const stroke = pct >= 80 ? "var(--emerald)" : pct >= 55 ? "var(--primary)" : "var(--rose)";
 
   return `
     <div class="card result-card">
-      <div class="big-score num" style="color:${pct >= 80 ? "var(--success)" : "var(--primary)"};">${pct}%</div>
-      <h1 style="font-size:1.25rem; font-weight:800; margin-bottom:4px;">
-        ${sess.autoRetry && !sess.isExam ? "قفّلت الجولة بالكامل! 🎉" : pct >= 85 ? "شغل عالي جداً! 🔥" : "عاش — راجع الأخطاء وكمّل"}
+      <div class="result-ring">
+        <svg viewBox="0 0 110 110">
+          <circle cx="55" cy="55" r="${r}" fill="none" stroke="var(--soft)" stroke-width="9" />
+          <circle cx="55" cy="55" r="${r}" fill="none" stroke="${stroke}" stroke-width="9" stroke-linecap="round"
+            stroke-dasharray="${circ}" stroke-dashoffset="${circ * (1 - pct / 100)}" />
+        </svg>
+        <div class="result-ring-in">
+          <span class="result-pct num" style="color:${stroke};">${pct}%</span>
+          <span class="num" style="font-size:0.76rem; color:var(--muted); margin-top:2px;">${sess.firstTryRight}/${sess.initialTotal}</span>
+        </div>
+      </div>
+
+      <h1 style="font-size:1.3rem; font-weight:700; margin-bottom:5px;">
+        ${sess.autoRetry && !sess.isExam ? "قفّلت الجولة بالكامل" : pct >= 85 ? "أداء ممتاز جداً" : "شغل حلو — ثبّت الغلطات وكمّل"}
       </h1>
-      <p style="font-size:0.86rem; color:var(--muted); margin-bottom:20px;">
-        ${esc(sess.title)} • من أول مرة: <strong class="num">${sess.firstTryRight}/${sess.initialTotal}</strong> • الوقت: <strong class="num">${formatTime(sec)}</strong>
+      <p style="font-size:0.86rem; color:var(--muted); margin-bottom:22px;">
+        ${esc(sess.title)} • الوقت: <strong class="num">${formatTime(sec)}</strong>
       </p>
 
       <div style="display:flex; flex-direction:column; gap:10px; max-width:360px; margin:0 auto;">
@@ -718,7 +858,10 @@ function renderResult() {
     </div>
 
     ${sess.isExam && sess.wrongQs.length > 0 ? `
-      <div class="section-label">الأسئلة اللي غلطت فيها (${sess.wrongQs.length})</div>
+      <div class="section-head">
+        <h2>مراجعة الأخطاء</h2>
+        <span>${sess.wrongQs.length} سؤال</span>
+      </div>
       ${sess.wrongQs.map(q => `
         <div class="card bank-item">
           <div style="display:flex; gap:6px; margin-bottom:8px;">
@@ -729,7 +872,7 @@ function renderResult() {
           <div class="bank-ans-line ${q.type === "tf" && q.ans === "False" ? "is-false" : ""}">
             ${q.type === "mcq" ? `${q.ans}. ${esc(q.options[q.ans])}` : (q.ans === "True" ? "TRUE ✔" : `FALSE ✘ — ${esc(q.rightPart)}`)}
           </div>
-          <div style="font-size:0.84rem; color:var(--muted); margin-top:7px;">${esc(q.ar)}</div>
+          <div style="font-size:0.84rem; color:var(--muted); margin-top:8px;">${esc(q.ar)}</div>
         </div>
       `).join("")}
     ` : ""}
@@ -739,6 +882,7 @@ function renderResult() {
 function renderCardsTab() {
   const q = fc.queue.length > 0 ? QUESTIONS.find(x => x.id === fc.queue[0]) : null;
   const pct = fc.total > 0 ? Math.min(100, Math.round((fc.done / fc.total) * 100)) : 100;
+  const isFalse = q && q.type === "tf" && q.ans === "False";
 
   return `
     <div class="fc-top">
@@ -751,44 +895,56 @@ function renderCardsTab() {
       <span class="pill pill-blue num">${fc.done} / ${fc.total}</span>
     </div>
 
-    <div class="bar-track" style="height:7px; margin-bottom:14px;">
-      <div class="bar-fill" style="width:${pct}%;"></div>
+    <div class="session-bar" style="margin-bottom:16px;">
+      <div class="session-bar-fill" style="width:${pct}%;"></div>
     </div>
 
     ${!q ? `
       <div class="card result-card">
-        <h2 style="font-size:1.2rem; font-weight:800; color:var(--success); margin-bottom:8px;">خلصت كل البطاقات دي! 🎉</h2>
+        <h2 style="font-size:1.22rem; font-weight:700; color:var(--emerald); margin-bottom:10px;">أتممت كل البطاقات دي!</h2>
         <button class="btn btn-primary" onclick="initCards('all'); render();">راجع الـ 100 بطاقة من الأول</button>
       </div>
     ` : `
-      <div class="card fc-card ${fc.flipped ? "flipped" : ""}" onclick="if(!fc.flipped){fc.flipped=true; sfxTap(); render();}">
-        <div>
-          <div class="q-head">
-            <span class="pill pill-blue num">Q${q.id}</span>
-            <span class="pill">${q.type === "mcq" ? "اختياري" : "صح وغلط"} • م${q.lecture}</span>
-          </div>
-          <div class="q-text" style="margin-bottom:10px;">${highlightKw(q.q, q.trigger, fc.flipped)}</div>
-        </div>
-
-        ${!fc.flipped ? `
-          <div style="text-align:center; padding-top:18px; color:var(--primary); font-size:0.86rem; font-weight:800;">
-            فكّر في الإجابة واضغط على الكارت للكشف
-          </div>
-        ` : `
-          <div class="fc-ans" onclick="event.stopPropagation()">
-            <div class="fc-ans-main">
-              ${q.type === "mcq" ? `✔ ${esc(q.options[q.ans])}` : (q.ans === "True" ? "✔ TRUE (صح)" : "✘ FALSE (غلط)")}
+      <div class="fc-scene">
+        <div class="fc-flipper ${fc.flipped ? "flipped" : ""}" onclick="flipCard()">
+          <!-- Front Face -->
+          <div class="fc-face fc-front">
+            <div class="q-head">
+              <span class="pill pill-blue num">Q${q.id}</span>
+              <span class="pill">${q.type === "mcq" ? "اختياري" : "صح وغلط"} • م${q.lecture}</span>
             </div>
-            ${q.wrongPart ? `<div class="answer-fix"><span class="del">✘ ${esc(q.wrongPart)}</span><span class="ins">✔ ${esc(q.rightPart)}</span></div>` : ""}
-            <div class="answer-ar">${esc(q.ar)}</div>
+            <div class="q-text" style="margin:12px 0;">${esc(q.q)}</div>
+            <div class="fc-tap-hint">${I.flip}<span>اضغط على الكارت لقلبه وإظهار الإجابة</span></div>
           </div>
-        `}
+
+          <!-- Back Face -->
+          <div class="fc-face fc-back">
+            <div>
+              <div class="q-head" style="margin-bottom:12px;">
+                <span class="pill pill-green">الإجابة الصح</span>
+                <span class="pill num">Q${q.id}</span>
+              </div>
+              <div class="fc-ans-box ${isFalse ? "is-false" : ""}">
+                ${q.type === "mcq" ? `✔ ${esc(q.options[q.ans])}` : (q.ans === "True" ? "✔ TRUE (صح)" : "✘ FALSE (غلط)")}
+              </div>
+              ${q.wrongPart ? `
+                <div class="answer-fix" style="margin-bottom:10px;">
+                  <span class="del">✘ ${esc(q.wrongPart)}</span>
+                  <span>→</span>
+                  <span class="ins">✔ ${esc(q.rightPart)}</span>
+                </div>
+              ` : ""}
+              <div class="answer-ar">${esc(q.ar)}</div>
+            </div>
+            <div style="font-size:0.76rem; color:var(--muted); text-align:center; margin-top:12px;">قيّم حفظك من الزرارين تحت</div>
+          </div>
+        </div>
       </div>
 
       ${fc.flipped ? `
         <div class="fc-actions">
           <button class="btn btn-danger" onclick="rateCard(false)">${I.refresh}<span>لسه — كرره</span></button>
-          <button class="btn btn-success" onclick="rateCard(true)">${I.check}<span>حفظته ✓</span></button>
+          <button class="btn btn-success" onclick="rateCard(true)">${I.check}<span>حفظته</span></button>
         </div>
       ` : ""}
     `}
@@ -799,40 +955,52 @@ function renderPlayTab() {
   const wrongCount = save.wrongIds.length;
   return `
     ${wrongCount > 0 ? `
-      <button class="card ch-card" style="width:100%; margin-bottom:12px; border-color:color-mix(in srgb, var(--error) 40%, transparent);"
+      <button class="card ch-card" style="width:100%; margin-bottom:13px; border-color:color-mix(in srgb, var(--rose) 38%, transparent);"
         onclick="startSession({title:'تثبيت أخطائي (${wrongCount} سؤال)', questions:QUESTIONS.filter(q=>save.wrongIds.includes(q.id)), autoRetry:true, shuffleQs:true, shuffleOpts:true})">
-        <div style="display:flex; align-items:center; justify-content:space-between;">
-          <div class="ch-icon" style="background:var(--error-soft); color:var(--error);">${I.refresh}</div>
+        <div class="ch-top">
+          <div class="ch-icon" style="background:var(--rose-soft); color:var(--rose);">${I.refresh}</div>
           <span class="pill pill-red">${wrongCount} سؤال</span>
         </div>
         <h3>تثبيت أخطائي</h3>
-        <p>حل الأسئلة اللي غلطت فيها بس وهتتعادلك لحد ما تصفرهم كلهم.</p>
+        <p>حل الأسئلة اللي غلطت فيها بس وهتتعادلك تلقائياً لحد ما تصفرهم كلهم.</p>
       </button>
     ` : ""}
 
     <div class="challenge-grid">
       <button class="card ch-card" onclick="startSession({title:'الامتحان الشامل (100 سؤال)', questions:QUESTIONS, autoRetry:false, shuffleQs:true, shuffleOpts:true, isExam:true})">
-        <div class="ch-icon" style="background:var(--primary-soft); color:var(--primary);">${I.exam}</div>
-        <h3>امتحان شامل (100 سؤال)</h3>
-        <p>كل البنك بترتيب عشوائي ولخبطة اختيارات — التصحيح بعد ما تخلص.</p>
+        <div class="ch-top">
+          <div class="ch-icon" style="background:var(--primary-soft); color:var(--primary);">${I.exam}</div>
+          <span class="pill pill-blue num">${save.bestExam > 0 ? `أعلى: ${save.bestExam}%` : "100 سؤال"}</span>
+        </div>
+        <h3>امتحان شامل</h3>
+        <p>كل البنك بترتيب عشوائي ولخبطة اختيارات — التصحيح بعد التسليم.</p>
       </button>
 
       <button class="card ch-card" onclick="startSession({title:'فخاخ الصح والغلط (50 سؤال)', questions:QUESTIONS.filter(q=>q.type==='tf'), autoRetry:true, shuffleQs:true, shuffleOpts:false})">
-        <div class="ch-icon" style="background:var(--warning-soft); color:var(--warning);">${I.shield}</div>
-        <h3>فخاخ الصح والغلط (50)</h3>
+        <div class="ch-top">
+          <div class="ch-icon" style="background:var(--amber-soft); color:var(--amber);">${I.shield}</div>
+          <span class="pill pill-amber">50 سؤال</span>
+        </div>
+        <h3>فخاخ الصح والغلط</h3>
         <p>كل الـ 50 سؤال صح وغلط مع كشف الكلمة المتغيّرة وتصحيحها فوراً.</p>
       </button>
 
       <button class="card ch-card" onclick="startMatch('all')">
-        <div class="ch-icon" style="background:var(--success-soft); color:var(--success);">${I.link}</div>
+        <div class="ch-top">
+          <div class="ch-icon" style="background:var(--emerald-soft); color:var(--emerald);">${I.link}</div>
+          <span class="pill pill-green">جولات من 5</span>
+        </div>
         <h3>توصيل الكلمة بالإجابة</h3>
-        <p>جولات سريعة من 5 أزواج — أقوى طريقة لتثبيت الربط السريع.</p>
+        <p>أسرع تمرين لتثبيت الربط الفوري بين الكلمة المفتاحية وإجابتها.</p>
       </button>
 
       <button class="card ch-card" onclick="startSession({title:'سباق السرعة (20 سؤال)', questions:shuffle(QUESTIONS).slice(0,20), autoRetry:false, shuffleQs:false, shuffleOpts:true, blitzSec:15})">
-        <div class="ch-icon" style="background:var(--error-soft); color:var(--error);">${I.play}</div>
-        <h3>سباق السرعة (15 ثانية)</h3>
-        <p>20 سؤال سريع بوقت 15 ثانية لكل سؤال عشان تثبّت سرعة الإجابة.</p>
+        <div class="ch-top">
+          <div class="ch-icon" style="background:var(--rose-soft); color:var(--rose);">${I.play}</div>
+          <span class="pill pill-red num">${save.bestBlitz > 0 ? `أعلى: ${save.bestBlitz}/20` : "15 ثانية"}</span>
+        </div>
+        <h3>سباق السرعة</h3>
+        <p>20 سؤال سريع بوقت 15 ثانية للسؤال لتقوية سرعة الاستدعاء.</p>
       </button>
     </div>
   `;
@@ -844,11 +1012,11 @@ function renderMatchScreen() {
   return `
     <div class="session-top">
       <button class="icon-btn" onclick="screen='tab'; render();" title="رجوع">${I.back}</button>
-      <div style="flex:1">
-        <div style="font-weight:800; font-size:0.95rem;">توصيل الكلمة بالإجابة</div>
-        <div style="font-size:0.76rem; color:var(--muted);" class="num">جولة ${Math.min(match.round + 1, totalRounds)}/${totalRounds} • أخطاء: ${match.mistakes}</div>
+      <div style="flex:1; min-width:0;">
+        <div style="font-weight:700; font-size:0.96rem;">توصيل الكلمة بالإجابة</div>
+        <div style="font-size:0.76rem; color:var(--muted);">جولة <span class="num">${Math.min(match.round + 1, totalRounds)}/${totalRounds}</span> • أخطاء: <span class="num">${match.mistakes}</span></div>
       </div>
-      <select class="select-clean" style="min-height:36px; font-size:0.78rem;" onchange="startMatch(this.value)">
+      <select class="select-clean" style="min-height:38px; font-size:0.8rem;" onchange="startMatch(this.value)">
         <option value="all" ${match.filter === "all" ? "selected" : ""}>الكل (100)</option>
         ${LECTURES.map(l => `<option value="lec-${l.id}" ${match.filter === `lec-${l.id}` ? "selected" : ""}>م${l.id}</option>`).join("")}
       </select>
@@ -856,8 +1024,8 @@ function renderMatchScreen() {
 
     ${done ? `
       <div class="card result-card">
-        <h2 style="font-size:1.25rem; font-weight:800; color:var(--success); margin-bottom:8px;">ممتاز! وصّلت الكل بنجاح 🎉</h2>
-        <p style="font-size:0.86rem; color:var(--muted); margin-bottom:18px;">إجمالي الأخطاء: ${match.mistakes}</p>
+        <h2 style="font-size:1.25rem; font-weight:700; color:var(--emerald); margin-bottom:8px;">ممتاز! وصّلت الكل بنجاح</h2>
+        <p style="font-size:0.86rem; color:var(--muted); margin-bottom:20px;">إجمالي الأخطاء: <strong class="num">${match.mistakes}</strong></p>
         <div style="display:flex; gap:10px; justify-content:center;">
           <button class="btn btn-primary" onclick="startMatch('${match.filter}')">جولة جديدة</button>
           <button class="btn btn-soft" onclick="screen='tab'; render();">رجوع</button>
@@ -913,7 +1081,7 @@ function renderBankTab() {
       ${bank.sub === "list" ? renderBankList(filtered) : renderCramList()}
     </div>
 
-    <div class="no-print" style="text-align:center; margin-top:26px;">
+    <div class="no-print" style="text-align:center; margin-top:28px;">
       <button style="font-size:0.78rem; color:var(--muted); text-decoration:underline;"
         onclick="if(confirm('تصفير تقدم الحفظ والبدء من الصفر؟')){save={...defaultSave(), sound:save.sound, theme:save.theme}; persist(); switchTab('learn');}">
         تصفير تقدم الحفظ والبدء من الصفر
@@ -930,19 +1098,19 @@ function renderBankList(list) {
     return `
       <div class="card bank-item" style="${bank.hideAns ? "cursor:pointer" : ""}"
         ${bank.hideAns ? `onclick="bank.revealed[${q.id}]=!bank.revealed[${q.id}]; updateBankOnly();"` : ""}>
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:9px;">
           <div style="display:flex; gap:6px;">
             <span class="pill pill-blue num">Q${q.id}</span>
             <span class="pill">م${q.lecture} • ${q.type === "mcq" ? "اختياري" : "صح وغلط"}</span>
           </div>
           ${save.mastered[q.id] ? `<span class="pill pill-green">محفوظ ✓</span>` : ""}
         </div>
-        <div class="ltr" style="font-weight:700; font-size:0.94rem; line-height:1.52;">${highlightKw(q.q, q.trigger, show)}</div>
+        <div class="ltr" style="font-weight:700; font-size:0.94rem; line-height:1.54;">${highlightKw(q.q, q.trigger, show)}</div>
         ${show ? `
           <div class="bank-ans-line ${isFalse ? "is-false" : ""}">
             ${q.type === "mcq" ? `✔ ${esc(q.options[q.ans])}` : (q.ans === "True" ? "✔ TRUE" : `✘ FALSE — ${esc(q.rightPart)}`)}
           </div>
-          <div style="font-size:0.83rem; color:var(--muted); margin-top:7px;">${esc(q.ar)}</div>
+          <div style="font-size:0.83rem; color:var(--muted); margin-top:8px; line-height:1.55;">${esc(q.ar)}</div>
           ${q.verifiedNote ? `<div class="slide-tip">${esc(q.verifiedNote)}</div>` : ""}
         ` : `
           <div class="bank-ans-line hidden-ans">اضغط لإظهار الإجابة</div>
@@ -957,7 +1125,10 @@ function renderCramList() {
     const qs = getLecQs(lec.id);
     return `
       <div class="card cram-box">
-        <div class="cram-head">${lec.id}. ${esc(lec.ar)} (${qs.length})</div>
+        <div class="cram-head">
+          <span>${lec.id}. ${esc(lec.ar)}</span>
+          <span class="pill num">${qs.length}</span>
+        </div>
         ${qs.map(q => {
           const show = !bank.hideAns || !!bank.revealed[q.id];
           const isFalse = q.type === "tf" && q.ans === "False";
