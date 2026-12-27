@@ -259,7 +259,7 @@ function openLecture(lid) {
   window.scrollTo(0, 0);
 }
 
-function startSession({ title, questions, lecId = null, autoRetry = true, shuffleQs = false, shuffleOpts = true, isExam = false, blitzSec = 0 }) {
+function startSession({ title, questions, lecId = null, autoRetry = true, shuffleQs = false, shuffleOpts = true, isFullExam = false, blitzSec = 0 }) {
   stopTimer();
   if (!questions || questions.length === 0) return;
   const ordered = shuffleQs ? shuffle(questions) : questions.slice();
@@ -268,7 +268,7 @@ function startSession({ title, questions, lecId = null, autoRetry = true, shuffl
     lecId,
     autoRetry,
     shuffleOpts,
-    isExam,
+    isFullExam,
     blitzSec,
     blitzLeft: blitzSec,
     items: ordered.map(q => makeItem(q, shuffleOpts)),
@@ -301,18 +301,10 @@ function startBlitzTimer() {
 }
 
 function chooseAnswer(chosen, timedOut = false) {
-  if (!sess) return;
+  if (!sess || sess.answers[sess.idx]) return;
   const item = sess.items[sess.idx];
   const ok = !timedOut && chosen === item.correctKey;
 
-  if (sess.isExam) {
-    sess.answers[sess.idx] = { chosen, correct: ok, timedOut: false };
-    sfxTap();
-    render();
-    return;
-  }
-
-  if (sess.answers[sess.idx]) return;
   sess.answers[sess.idx] = { chosen, correct: ok, timedOut };
   recordMastery(item.q.id, ok);
 
@@ -356,27 +348,15 @@ function finishSession() {
   stopTimer();
   if (!sess) return;
   sess.finishedAt = Date.now();
-  if (sess.isExam) {
-    sess.firstTryRight = 0;
-    sess.wrongQs = [];
-    sess.items.forEach((it, i) => {
-      const a = sess.answers[i];
-      const ok = !!(a && a.correct);
-      recordMastery(it.q.id, ok);
-      if (ok) sess.firstTryRight += 1;
-      else sess.wrongQs.push(it.q);
-    });
-    const pct = Math.round((sess.firstTryRight / sess.initialTotal) * 100);
+  const pct = Math.round((sess.firstTryRight / sess.initialTotal) * 100);
+  if (sess.isFullExam) {
     if (pct > (save.bestExam || 0)) { save.bestExam = pct; persist(); }
   } else if (sess.blitzSec > 0) {
     if (sess.firstTryRight > (save.bestBlitz || 0)) { save.bestBlitz = sess.firstTryRight; persist(); }
   }
 
   const ratio = sess.firstTryRight / sess.initialTotal;
-  if (sess.autoRetry && !sess.isExam) {
-    sfxWin();
-    setTimeout(fireConfetti, 120);
-  } else if (ratio >= 0.8) {
+  if (sess.autoRetry || ratio >= 0.8) {
     sfxWin();
     setTimeout(fireConfetti, 120);
   }
@@ -501,12 +481,12 @@ document.addEventListener("keydown", e => {
     const ans = sess.answers[sess.idx];
     if (it.q.type === "mcq") {
       const idx = ["1", "2", "3", "4"].indexOf(e.key);
-      if (idx >= 0 && (sess.isExam || !ans)) { e.preventDefault(); chooseAnswer(it.opts[idx].key); return; }
+      if (idx >= 0 && !ans) { e.preventDefault(); chooseAnswer(it.opts[idx].key); return; }
     } else {
-      if ((e.key === "1" || e.key.toLowerCase() === "t") && (sess.isExam || !ans)) { e.preventDefault(); chooseAnswer("True"); return; }
-      if ((e.key === "2" || e.key.toLowerCase() === "f") && (sess.isExam || !ans)) { e.preventDefault(); chooseAnswer("False"); return; }
+      if ((e.key === "1" || e.key.toLowerCase() === "t") && !ans) { e.preventDefault(); chooseAnswer("True"); return; }
+      if ((e.key === "2" || e.key.toLowerCase() === "f") && !ans) { e.preventDefault(); chooseAnswer("False"); return; }
     }
-    if (e.key === "Enter" && (ans || sess.isExam)) { e.preventDefault(); nextStep(); }
+    if (e.key === "Enter" && ans) { e.preventDefault(); nextStep(); }
   } else if (screen === "tab" && tab === "cards" && fc.queue.length > 0) {
     if (e.key === " " || e.key === "Enter") { e.preventDefault(); flipCard(); }
     else if (fc.flipped && e.key === "1") rateCard(false);
@@ -568,7 +548,7 @@ function renderLearnTab() {
       ? `ابدأ الحفظ — المحاضرة 1`
       : `كمّل الحفظ — المحاضرة ${nextLec.id}`;
   const ctaClick = mastered === 100
-    ? `startSession({title:'الامتحان الشامل (100 سؤال)', questions:QUESTIONS, autoRetry:false, shuffleQs:true, shuffleOpts:true, isExam:true})`
+    ? `startSession({title:'الامتحان الشامل (100 سؤال)', questions:QUESTIONS, autoRetry:false, shuffleQs:true, shuffleOpts:true, isFullExam:true})`
     : `openLecture(${nextLec.id})`;
 
   const r = 42;
@@ -725,26 +705,23 @@ function renderSession() {
           <span class="pill">${q.type === "mcq" ? "اختياري" : "صح وغلط"}</span>
           ${it.isRetry ? `<span class="pill pill-amber">إعادة للتثبيت</span>` : ""}
         </div>
-        ${!sess.isExam && sess.streak >= 3 ? `<span class="pill pill-amber num">🔥 ${sess.streak}</span>` : ""}
-        ${sess.isExam ? `<span class="pill num">${answered}/${total}</span>` : ""}
+        ${sess.streak >= 3 ? `<span class="pill pill-amber num">🔥 ${sess.streak}</span>` : ""}
       </div>
 
-      <h2 class="q-text">${highlightKw(q.q, q.trigger, !sess.isExam && !!ans)}</h2>
+      <h2 class="q-text">${highlightKw(q.q, q.trigger, !!ans)}</h2>
 
       ${q.type === "mcq" ? `
         <div class="opts">
           ${it.opts.map(o => {
             let cls = "";
             let mark = "";
-            if (sess.isExam) {
-              if (ans && ans.chosen === o.key) cls = "selected";
-            } else if (ans) {
+            if (ans) {
               if (o.key === it.correctKey) { cls = "correct"; mark = `<span style="color:var(--emerald)">${I.check}</span>`; }
               else if (o.key === ans.chosen) { cls = "wrong"; mark = `<span style="color:var(--rose)">${I.x}</span>`; }
               else cls = "dim";
             }
             return `
-              <button class="opt ${cls}" ${!sess.isExam && ans ? "disabled" : ""} onclick="chooseAnswer('${o.key}')">
+              <button class="opt ${cls}" ${ans ? "disabled" : ""} onclick="chooseAnswer('${o.key}')">
                 <span class="opt-left">
                   <span class="opt-letter">${o.key}</span>
                   <span>${esc(o.text)}</span>
@@ -758,15 +735,13 @@ function renderSession() {
         <div class="tf-row">
           ${["True", "False"].map(v => {
             let cls = "";
-            if (sess.isExam) {
-              if (ans && ans.chosen === v) cls = "selected";
-            } else if (ans) {
+            if (ans) {
               if (v === it.correctKey) cls = "correct";
               else if (v === ans.chosen) cls = "wrong";
               else cls = "dim";
             }
             return `
-              <button class="tf-opt ${cls}" ${!sess.isExam && ans ? "disabled" : ""} onclick="chooseAnswer('${v}')">
+              <button class="tf-opt ${cls}" ${ans ? "disabled" : ""} onclick="chooseAnswer('${v}')">
                 <strong>${v}</strong>
                 <span>${v === "True" ? "صح" : "غلط"}</span>
               </button>
@@ -775,11 +750,11 @@ function renderSession() {
         </div>
       `}
 
-      ${!sess.isExam && ans ? `
+      ${ans ? `
         <div class="answer-note ${ans.correct ? "ok" : "bad"}">
           <div class="answer-note-head" style="color:${ans.correct ? "var(--emerald)" : "var(--rose)"};">
             ${ans.correct ? I.check : I.x}
-            <span>${ans.timedOut ? "الوقت خلص!" : ans.correct ? "إجابة صح — اتثبّتت!" : "غلط — هيرجعلك في آخر الجولة عشان تثبّته"}</span>
+            <span>${ans.timedOut ? "الوقت خلص!" : ans.correct ? "إجابة صح — اتثبّتت!" : sess.autoRetry ? "غلط — هيرجعلك في آخر الجولة عشان تثبّته" : "غلط — الصح متعلّم بالأخضر فوق"}</span>
           </div>
           ${q.wrongPart ? `
             <div class="answer-fix">
@@ -794,13 +769,7 @@ function renderSession() {
       ` : ""}
 
       <div class="next-bar">
-        ${sess.isExam ? `
-          <button class="btn btn-soft" onclick="prevStep()" ${sess.idx === 0 ? "disabled" : ""}>السابق</button>
-          ${!isLast
-            ? `<button class="btn btn-primary" style="flex:1" onclick="nextStep()">التالي ${I.next}</button>`
-            : `<button class="btn btn-success" style="flex:1" onclick="finishSession()">تسليم الامتحان (${answered}/${total})</button>`
-          }
-        ` : ans ? `
+        ${ans ? `
           <button class="btn btn-primary btn-full" onclick="nextStep()">
             <span>${isLast ? "عرض النتيجة" : "السؤال التالي"}</span>
             ${I.next}
@@ -834,7 +803,7 @@ function renderResult() {
       </div>
 
       <h1 style="font-size:1.3rem; font-weight:700; margin-bottom:5px;">
-        ${sess.autoRetry && !sess.isExam ? "قفّلت الجولة بالكامل" : pct >= 85 ? "أداء ممتاز جداً" : "شغل حلو — ثبّت الغلطات وكمّل"}
+        ${sess.autoRetry ? "قفّلت الجولة بالكامل" : pct >= 85 ? "أداء ممتاز جداً" : "شغل حلو — ثبّت الغلطات وكمّل"}
       </h1>
       <p style="font-size:0.86rem; color:var(--muted); margin-bottom:22px;">
         ${esc(sess.title)} • الوقت: <strong class="num">${formatTime(sec)}</strong>
@@ -847,8 +816,8 @@ function renderResult() {
             ${I.next}
           </button>
         ` : ""}
-        ${sess.isExam && sess.wrongQs.length > 0 ? `
-          <button class="btn btn-danger btn-full" onclick="startSession({title:'تثبيت أخطاء الامتحان (${sess.wrongQs.length})', questions:sess.wrongQs, autoRetry:true, shuffleQs:true, shuffleOpts:true})">
+        ${!sess.autoRetry && sess.wrongQs.length > 0 ? `
+          <button class="btn btn-danger btn-full" onclick="startSession({title:'تثبيت الأخطاء (${sess.wrongQs.length})', questions:sess.wrongQs, autoRetry:true, shuffleQs:true, shuffleOpts:true})">
             <span>ثبّت الأسئلة اللي غلطت فيها (${sess.wrongQs.length})</span>
             ${I.next}
           </button>
@@ -857,7 +826,7 @@ function renderResult() {
       </div>
     </div>
 
-    ${sess.isExam && sess.wrongQs.length > 0 ? `
+    ${!sess.autoRetry && sess.wrongQs.length > 0 ? `
       <div class="section-head">
         <h2>مراجعة الأخطاء</h2>
         <span>${sess.wrongQs.length} سؤال</span>
@@ -967,13 +936,13 @@ function renderPlayTab() {
     ` : ""}
 
     <div class="challenge-grid">
-      <button class="card ch-card" onclick="startSession({title:'الامتحان الشامل (100 سؤال)', questions:QUESTIONS, autoRetry:false, shuffleQs:true, shuffleOpts:true, isExam:true})">
+      <button class="card ch-card" onclick="startSession({title:'الامتحان الشامل (100 سؤال)', questions:QUESTIONS, autoRetry:false, shuffleQs:true, shuffleOpts:true, isFullExam:true})">
         <div class="ch-top">
           <div class="ch-icon" style="background:var(--primary-soft); color:var(--primary);">${I.exam}</div>
           <span class="pill pill-blue num">${save.bestExam > 0 ? `أعلى: ${save.bestExam}%` : "100 سؤال"}</span>
         </div>
         <h3>امتحان شامل</h3>
-        <p>كل البنك بترتيب عشوائي ولخبطة اختيارات — التصحيح بعد التسليم.</p>
+        <p>كل البنك بترتيب عشوائي ولخبطة اختيارات مع تصحيح فوري لكل سؤال.</p>
       </button>
 
       <button class="card ch-card" onclick="startSession({title:'فخاخ الصح والغلط (50 سؤال)', questions:QUESTIONS.filter(q=>q.type==='tf'), autoRetry:true, shuffleQs:true, shuffleOpts:false})">
